@@ -413,6 +413,31 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'computeTangents', ( assert ) => {
+
+			const geometry = new BufferGeometry();
+			geometry.setIndex( [ 0, 1, 2, 2, 1, 3 ] );
+			geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( [
+				0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0
+			] ), 3 ) );
+			geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( [
+				0, 0, - 1, 0, 0, 1, - 1, 2
+			] ), 2 ) );
+			geometry.computeVertexNormals();
+			geometry.computeTangents();
+
+			// Mirrored UVs give tangent directions ( -1, 0, 0 ) and ( -1, 0.5, 0 ).
+			const expected = new BufferAttribute( new Float32Array( [
+				- 1, 0, 0, - 1,
+				- 4 / Math.sqrt( 17 ), 1 / Math.sqrt( 17 ), 0, - 1,
+				- 4 / Math.sqrt( 17 ), 1 / Math.sqrt( 17 ), 0, - 1,
+				- 2 / Math.sqrt( 5 ), 1 / Math.sqrt( 5 ), 0, - 1
+			] ), 4 );
+
+			assert.ok( bufferAttributeEquals( geometry.getAttribute( 'tangent' ), expected ), 'Shared vertices accumulate both directions and preserve handedness.' );
+
+		} );
+
 		QUnit.test( 'computeVertexNormals', ( assert ) => {
 
 			// get normals for a counter clockwise created triangle

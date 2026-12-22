@@ -868,15 +868,9 @@ class BufferGeometry extends EventDispatcher {
 
 		}
 
-		const tan1 = [], tan2 = [];
+		// Accumulate both directions in double precision without allocating two Vector3s per vertex.
+		const directions = new Float64Array( 6 * positionAttribute.count );
 		const used = new Uint8Array( positionAttribute.count );
-
-		for ( let i = 0; i < positionAttribute.count; i ++ ) {
-
-			tan1[ i ] = new Vector3();
-			tan2[ i ] = new Vector3();
-
-		}
 
 		const vA = new Vector3(),
 			vB = new Vector3(),
@@ -888,6 +882,19 @@ class BufferGeometry extends EventDispatcher {
 
 			sdir = new Vector3(),
 			tdir = new Vector3();
+
+		function accumulate( v ) {
+
+			const offset = 6 * v;
+
+			directions[ offset ] += sdir.x;
+			directions[ offset + 1 ] += sdir.y;
+			directions[ offset + 2 ] += sdir.z;
+			directions[ offset + 3 ] += tdir.x;
+			directions[ offset + 4 ] += tdir.y;
+			directions[ offset + 5 ] += tdir.z;
+
+		}
 
 		function handleTriangle( a, b, c ) {
 
@@ -916,13 +923,9 @@ class BufferGeometry extends EventDispatcher {
 			sdir.copy( vB ).multiplyScalar( uvC.y ).addScaledVector( vC, - uvB.y ).multiplyScalar( r );
 			tdir.copy( vC ).multiplyScalar( uvB.x ).addScaledVector( vB, - uvC.x ).multiplyScalar( r );
 
-			tan1[ a ].add( sdir );
-			tan1[ b ].add( sdir );
-			tan1[ c ].add( sdir );
-
-			tan2[ a ].add( tdir );
-			tan2[ b ].add( tdir );
-			tan2[ c ].add( tdir );
+			accumulate( a );
+			accumulate( b );
+			accumulate( c );
 
 		}
 
@@ -964,12 +967,13 @@ class BufferGeometry extends EventDispatcher {
 			n.fromBufferAttribute( normalAttribute, v );
 			n2.copy( n );
 
-			const t = tan1[ v ];
+			sdir.fromArray( directions, 6 * v );
+			tdir.fromArray( directions, 6 * v + 3 );
 
 			// Gram-Schmidt orthogonalize
 
-			tmp.copy( t );
-			tmp.sub( n.multiplyScalar( n.dot( t ) ) ).normalize();
+			tmp.copy( sdir );
+			tmp.sub( n.multiplyScalar( n.dot( sdir ) ) ).normalize();
 
 			// Degenerate uvs give no tangent direction, so use any direction perpendicular to the normal
 
@@ -991,8 +995,8 @@ class BufferGeometry extends EventDispatcher {
 
 			// Calculate handedness
 
-			tmp2.crossVectors( n2, t );
-			const test = tmp2.dot( tan2[ v ] );
+			tmp2.crossVectors( n2, sdir );
+			const test = tmp2.dot( tdir );
 			const w = ( test < 0.0 ) ? - 1.0 : 1.0;
 
 			tangentAttribute.setXYZW( v, tmp.x, tmp.y, tmp.z, w );
